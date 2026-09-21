@@ -1,0 +1,202 @@
+// ─── Prisma schema for CppMaster learning platform ───────────────────────────
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ────────────────────────────────────────────────────────────────────
+
+enum Role {
+  STUDENT
+  ADMIN
+}
+
+enum Difficulty {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum AuthProvider {
+  LOCAL
+  GOOGLE
+}
+
+// ─── User ────────────────────────────────────────────────────────────────────
+
+model User {
+  id                String   @id @default(uuid())
+  name              String
+  email             String   @unique
+  passwordHash      String?  // null for OAuth users
+  avatar            String?
+  role              Role     @default(STUDENT)
+  provider          AuthProvider @default(LOCAL)
+  googleId          String?  @unique
+  emailVerified     Boolean  @default(false)
+  emailVerifyToken  String?
+  resetPasswordToken String?
+  resetPasswordExpiry DateTime?
+  xp                Int      @default(0)
+  streak            Int      @default(0)
+  lastActiveDate    DateTime?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  progress          LessonProgress[]
+  quizResults       QuizResult[]
+  achievements      UserAchievement[]
+  notes             Note[]
+  bookmarks         Bookmark[]
+
+  @@index([email])
+}
+
+// ─── Course & Lesson ─────────────────────────────────────────────────────────
+
+model Course {
+  id               String     @id @default(uuid())
+  title            String
+  description      String
+  slug             String     @unique
+  difficulty       Difficulty
+  durationMinutes  Int        @default(0)
+  published        Boolean    @default(false)
+  coverImage       String?
+  order            Int        @default(0)
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  lessons          Lesson[]
+
+  @@index([slug])
+}
+
+model Lesson {
+  id              String     @id @default(uuid())
+  courseId        String
+  course          Course     @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title           String
+  slug            String
+  content         String     // HTML/Markdown body
+  codeExample     String?
+  difficulty      Difficulty
+  durationMinutes Int        @default(10)
+  order           Int        @default(0)
+  published       Boolean    @default(false)
+  xpReward        Int        @default(50)
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  quiz            Quiz?
+  progress        LessonProgress[]
+  notes           Note[]
+  bookmarks       Bookmark[]
+
+  @@unique([courseId, slug])
+  @@index([courseId])
+}
+
+// ─── Quiz ────────────────────────────────────────────────────────────────────
+
+model Quiz {
+  id        String     @id @default(uuid())
+  lessonId  String     @unique
+  lesson    Lesson     @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  title     String
+  createdAt DateTime   @default(now())
+
+  questions Question[]
+  results   QuizResult[]
+}
+
+model Question {
+  id          String   @id @default(uuid())
+  quizId      String
+  quiz        Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  text        String
+  options     Json     // [{ id, text }]
+  correctId   String
+  explanation String
+  order       Int      @default(0)
+}
+
+model QuizResult {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quizId    String
+  quiz      Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  score     Int
+  total     Int
+  createdAt DateTime @default(now())
+
+  @@index([userId, quizId])
+}
+
+// ─── Progress ────────────────────────────────────────────────────────────────
+
+model LessonProgress {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId    String
+  lesson      Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  completedAt DateTime @default(now())
+
+  @@unique([userId, lessonId])
+  @@index([userId])
+}
+
+// ─── Achievements ────────────────────────────────────────────────────────────
+
+model Achievement {
+  id          String  @id @default(uuid())
+  key         String  @unique
+  title       String
+  description String
+  icon        String  // emoji or icon key
+  xpBonus     Int     @default(0)
+
+  users       UserAchievement[]
+}
+
+model UserAchievement {
+  id            String      @id @default(uuid())
+  userId        String
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievementId String
+  achievement   Achievement @relation(fields: [achievementId], references: [id])
+  earnedAt      DateTime    @default(now())
+
+  @@unique([userId, achievementId])
+}
+
+// ─── Notes & Bookmarks ───────────────────────────────────────────────────────
+
+model Note {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId  String
+  lesson    Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Bookmark {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId  String
+  lesson    Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, lessonId])
+}

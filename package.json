@@ -1,0 +1,14 @@
+{
+  "name": "cpp-learning-platform",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "dev": "concurrently \"npm run dev -w web\" \"npm run start:dev -w api\"",
+    "build": "npm run build -w web && npm run build -w api",
+    "lint": "npm run lint -w web && npm run lint -w api"
+  },
+  "devDependencies": {
+    "concurrently": "^9.0.0"
+  }
+}
